@@ -1,0 +1,52 @@
+[
+  {
+    "name": "u",
+    "value": "379sk3wf.1jansd.17orh2p55ia00",
+    "domain": ".avito.ru",
+    "path": "/",
+    "expires": 1793107012.287327,
+    "httpOnly": true,
+    "secure": true,
+    "sameSite": "Lax"
+  },
+  {
+    "name": "v",
+    "value": "1758547007",
+    "domain": ".avito.ru",
+    "path": "/",
+    "expires": 1758549930.665779,
+    "httpOnly": true,
+    "secure": true,
+    "sameSite": "Lax"
+  },
+  {
+    "name": "__cf_bm",
+    "value": "7DI4BWUablUNfAw81Ee5BjSoXSt9_uWIAnhgrjTthW8-1758548060-1.0.1.1-_ut.SValhdxi3oQ5J7VtV8qojflEXFsMih7ikIMF88ol5BkgIdcVDn0MgrRVGTzLWzf.rPlglz.ovGLJ6W4qFRNpTbIIiTL.xWQHmwOIyfY",
+    "domain": ".hcaptcha.com",
+    "path": "/",
+    "expires": 1758549864.517904,
+    "httpOnly": true,
+    "secure": true,
+    "sameSite": "None"
+  },
+  {
+    "name": "_avisc",
+    "value": "delAnqEONKF+xorPnuOx+ZFV1LOuUd2tHlSAi07xfuI=",
+    "domain": ".avito.ru",
+    "path": "/",
+    "expires": 1758548190.036204,
+    "httpOnly": true,
+    "secure": true,
+    "sameSite": "Lax"
+  },
+  {
+    "name": "_adcc",
+    "value": "1.GnwJaNW4oij3As31C/Ax5fX57nUX46Jutb5MvVcPZ2deVu38MRBohJLNU1jXrwUT8degbgY",
+    "domain": ".avito.ru",
+    "path": "/",
+    "expires": 1758634530.665701,
+    "httpOnly": true,
+    "secure": true,
+    "sameSite": "Lax"
+  }
+]
