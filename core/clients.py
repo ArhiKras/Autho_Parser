@@ -106,7 +106,53 @@ class PlaywrightClient:
                 self._load_cookies(context)
                 page = context.new_page()
                 page.set_default_timeout(timeout_ms)
-                page.goto(url, wait_until="networkidle")
+                page.goto(url, wait_until="domcontentloaded")
+                # Подождем появления карточек на странице (несколько вариантов селекторов)
+                try:
+                    page.wait_for_selector(
+                        "div[data-marker='item'], div[data-marker='item-root'], article[data-marker='item'], div[class*='iva-item-root'], a[data-marker='item-title']",
+                        timeout=timeout_ms,
+                        state="attached",
+                    )
+                except Exception:
+                    pass
+                # Проверка страницы firewall/captcha
+                try:
+                    title_text = page.title()
+                except Exception:
+                    title_text = ""
+                firewall_present = False
+                try:
+                    firewall_present = bool(page.locator(".js-firewall-form").count()) or (
+                        "Доступ ограничен" in title_text
+                    )
+                except Exception:
+                    firewall_present = False
+
+                if firewall_present:
+                    logger.warning("Обнаружена страница firewall/captcha Avito")
+                    if self.headless:
+                        logger.warning("Режим headless: верну содержимое firewall для отладки. Запустите с headless=False и решите капчу один раз.")
+                    else:
+                        try:
+                            logger.info("Подождите, решите капчу в открывшемся окне. Ожидаю снятия блокировки до 2 минут...")
+                            page.wait_for_selector(".js-firewall-form", state="detached", timeout=120000)
+                            # после решения дождемся загрузки карточек
+                            page.wait_for_selector(
+                                "div[data-marker='item'], div[data-marker='item-root'], article[data-marker='item'], div[class*='iva-item-root'], a[data-marker='item-title']",
+                                timeout=timeout_ms,
+                                state="attached",
+                            )
+                        except Exception:
+                            logger.warning("Капча не решена/таймаут ожидания. Сохраню текущее содержимое.")
+                # Небольшой скролл, чтобы инициировать подгрузку контента
+                try:
+                    page.evaluate("window.scrollBy(0, document.body.scrollHeight/3);")
+                    page.wait_for_timeout(800)
+                    page.evaluate("window.scrollBy(0, document.body.scrollHeight/3);")
+                    page.wait_for_timeout(800)
+                except Exception:
+                    pass
                 content = page.content()
                 self._save_cookies(context)
                 context.close()

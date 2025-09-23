@@ -44,7 +44,7 @@ def main():
         return
 
     try:
-        from core.parser import Parser, ConsoleSink, FileSink
+        from core.parser import Parser, DatabaseSink
     except Exception as exc:
         logger.error(f"Не удалось импортировать Parser: {exc}")
         return
@@ -52,21 +52,16 @@ def main():
     logger.info(f"Парсинг URL: {url}")
     
     # Выберите тип приемника:
-    # ConsoleSink() - только консольный вывод
-    # FileSink() - сохранение в файлы
-    parser = Parser(sink=FileSink())  # Изменено на FileSink для сохранения в файлы
+    # DatabaseSink() - парсинг и сохранение в SQLite
+    parser = Parser(sink=DatabaseSink(), headless=False)
     result = parser.fetch(url)
     
     if result:
         logger.info("✅ Парсинг завершен успешно")
         logger.info(f"📄 Получено {len(result)} символов контента")
-        print(f"\n🎯 URL: {url}")
-        print("📋 Контент страницы успешно получен и обработан")
-        print("💾 Cookies сохранены в database/cookie.json")
+        logger.info("💾 Cookies сохранены в database/cookie.json")
     else:
         logger.warning("❌ Не удалось получить данные")
-        print(f"\n❌ Ошибка при парсинге URL: {url}")
-        print("💡 Проверьте доступность сайта и настройки сети")
 
 
 if __name__ == "__main__":

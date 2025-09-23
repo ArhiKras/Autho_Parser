@@ -10,6 +10,10 @@ from typing import Optional
 from loguru import logger
 
 from .clients import CurlCFFIClient, PlaywrightClient
+from .processor import parse_listings
+from config.database import SessionLocal, engine
+from config.models import Listing
+from pathlib import Path
 
 
 class Sink(ABC):
@@ -114,6 +118,26 @@ class Parser:
         resp = self.http_client.get(url)
         if resp and resp.status_code == 200 and resp.text:
             logger.info("Получили контент через curl-cffi")
+            try:
+                count_http = len(parse_listings(resp.text))
+                logger.info(f"Найдено объявлений через HTTP: {count_http}")
+            except Exception:
+                count_http = 0
+
+            # Если мало элементов, попробуем Playwright как fallback
+            if count_http < 5:
+                logger.info("Мало объявлений через HTTP, пробую Playwright")
+                html = self.browser_client.get_page_content(url)
+                if html:
+                    try:
+                        count_pw = len(parse_listings(html))
+                    except Exception:
+                        count_pw = 0
+                    logger.info(f"Найдено объявлений через Playwright: {count_pw}")
+                    if count_pw >= count_http:
+                        self.sink.send(url, html)
+                        return html
+            # Иначе сохраняем HTTP-результат
             self.sink.send(url, resp.text)
             return resp.text
 
@@ -126,5 +150,71 @@ class Parser:
 
         logger.warning("Не удалось получить контент страницы")
         return None
+
+
+class DatabaseSink(Sink):
+    """Приемник: парсит HTML и сохраняет объявления в SQLite."""
+
+    def __init__(self):
+        # Ensure tables exist
+        Listing.metadata.create_all(bind=engine)
+
+    def send(self, url: str, content: str) -> None:
+        listings = parse_listings(content)
+        if not listings:
+            logger.info("Не найдено ни одного объявления на странице")
+            # Сохраним HTML в отладочный файл для анализа верстки
+            debug_dir = Path("results")
+            debug_dir.mkdir(exist_ok=True)
+            debug_file = debug_dir / "debug_last_empty.html"
+            try:
+                debug_file.write_text(content, encoding="utf-8")
+                logger.info(f"Сохранен отладочный HTML: {debug_file}")
+            except Exception as exc:
+                logger.warning(f"Не удалось сохранить отладочный HTML: {exc}")
+            return
+        db = SessionLocal()
+        created = 0
+        found = len(listings)
+        try:
+            for item in listings:
+                # строгая проверка дубликата по всем полям, кроме images
+                exists = (
+                    db.query(Listing)
+                    .filter(
+                        Listing.title == item.title,
+                        Listing.price_text == item.price_text,
+                        Listing.bail_text == item.bail_text,
+                        Listing.tax_text == item.tax_text,
+                        Listing.services_text == item.services_text,
+                        Listing.address == item.address,
+                        Listing.description == item.description,
+                        Listing.link == item.link,
+                    )
+                    .first()
+                )
+                if exists:
+                    continue
+                rec = Listing(
+                    title=item.title,
+                    price_text=item.price_text,
+                    bail_text=item.bail_text,
+                    tax_text=item.tax_text,
+                    services_text=item.services_text,
+                    address=item.address,
+                    description=item.description,
+                    images=item.images,
+                    link=item.link,
+                )
+                db.add(rec)
+                created += 1
+            db.commit()
+            total = db.query(Listing).count()
+            logger.info(f"DB stats | найдено на странице: {found} | добавлено: {created} | всего в БД: {total}")
+        except Exception as exc:
+            db.rollback()
+            logger.error(f"Ошибка сохранения в БД: {exc}")
+        finally:
+            db.close()
 
 

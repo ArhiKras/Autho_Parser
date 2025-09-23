@@ -17,3 +17,5 @@ black
 flake8
 mypy
 pre-commit
+beautifulsoup4
+lxml

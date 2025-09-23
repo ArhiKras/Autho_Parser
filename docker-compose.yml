@@ -1,0 +1,26 @@
+
+services:
+  parser:
+    build: .
+    container_name: autho_parser
+    env_file:
+      - .env
+    environment:
+      - URL=${URL}
+    volumes:
+      # Persist SQLite DB outside the container
+      - db_data:/app/database
+      # Optional: mount results and logs
+      - ./results:/app/results
+      - ./logs:/app/logs
+    ports:
+      - "5900:5900"   # VNC
+      - "6080:6080"   # noVNC (web)
+    shm_size: 1gb
+    restart: unless-stopped
+
+volumes:
+  db_data:
+    driver: local
+
+
