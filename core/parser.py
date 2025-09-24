@@ -14,6 +14,7 @@ from .processor import parse_listings
 from config.database import SessionLocal, engine
 from config.models import Listing
 from pathlib import Path
+from utils.proxy import ProxyProvider
 
 
 class Sink(ABC):
@@ -110,8 +111,9 @@ class Parser:
 
     def __init__(self, sink: Sink, headless: bool = True):
         self.sink = sink
-        self.http_client = CurlCFFIClient()
-        self.browser_client = PlaywrightClient(headless=headless)
+        proxy_provider = ProxyProvider()
+        self.http_client = CurlCFFIClient(proxy_provider=proxy_provider)
+        self.browser_client = PlaywrightClient(headless=headless, proxy_provider=proxy_provider)
 
     def fetch(self, url: str) -> Optional[str]:
         # Сначала пробуем HTTP (часто достаточно для некритичных защит)

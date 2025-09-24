@@ -17,18 +17,31 @@ import os
 def setup_logging():
     """Настройка логирования."""
     logger.remove()
-    logger.add(
-        LOGGING_CONFIG["file_path"],
-        level=LOGGING_CONFIG["level"],
-        format=LOGGING_CONFIG["format"],
-        rotation="10 MB",
-        retention="7 days",
-    )
+    # Единый формат для Loguru (а не формат stdlib)
+    loguru_format = "<green>{time:YYYY-MM-DD HH:mm:ss}</green> | <level>{level: <8}</level> | <cyan>{name}</cyan>:<cyan>{function}</cyan>:<cyan>{line}</cyan> - <level>{message}</level>"
+    # Консольный логгер всегда
     logger.add(
         sys.stdout,
         level="INFO",
-        format="<green>{time:YYYY-MM-DD HH:mm:ss}</green> | <level>{level: <8}</level> | <cyan>{name}</cyan>:<cyan>{function}</cyan>:<cyan>{line}</cyan> - <level>{message}</level>",
+        format=loguru_format,
     )
+    # Файловый лог включаем по переменной окружения LOG_TO_FILE=1
+    import os as _os
+    if _os.getenv("LOG_TO_FILE", "0") in {"1", "true", "TRUE", "yes", "Yes"}:
+        from pathlib import Path as _Path
+        log_path = _Path(str(LOGGING_CONFIG["file_path"]))
+        try:
+            log_path.parent.mkdir(parents=True, exist_ok=True)
+            logger.add(
+                str(log_path),
+                level=str(LOGGING_CONFIG["level"]),
+                format=loguru_format,
+                rotation="10 MB",
+                retention="7 days",
+                encoding="utf-8",
+            )
+        except Exception as exc:
+            print(f"[logging] file handler init failed: {exc}")
 
 
 def main():

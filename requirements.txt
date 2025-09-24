@@ -19,3 +19,4 @@ mypy
 pre-commit
 beautifulsoup4
 lxml
+pytelegrambotapi

@@ -14,6 +14,7 @@ from curl_cffi import requests as curl
 from loguru import logger
 
 from services import CUSTOM_HEADERS
+from utils.proxy import ProxyProvider
 from utils.helpers import load_user_agents
 
 
@@ -31,7 +32,7 @@ class HttpResponse:
 class CurlCFFIClient:
     """HTTP-клиент на curl-cffi с кастомными заголовками и ротацией UA."""
 
-    def __init__(self, user_agents: Optional[Iterable[str]] = None):
+    def __init__(self, user_agents: Optional[Iterable[str]] = None, proxy_provider: Optional[ProxyProvider] = None):
         self.user_agents = list(user_agents or [])
         if not self.user_agents:
             # fallback: возьмем UA из файла
@@ -39,6 +40,7 @@ class CurlCFFIClient:
             self.user_agents = list(load_user_agents(ua_path)) or [
                 CUSTOM_HEADERS.get("user-agent", "Mozilla/5.0")
             ]
+        self.proxy_provider = proxy_provider or ProxyProvider()
 
     def _pick_headers(self) -> Dict[str, str]:
         headers = dict(CUSTOM_HEADERS)
@@ -55,6 +57,7 @@ class CurlCFFIClient:
                 timeout=timeout,
                 impersonate="chrome",
                 allow_redirects=True,
+                proxies=(self.proxy_provider.next().to_curl() if self.proxy_provider.has_proxies() else None),
             )
             return HttpResponse(
                 url=str(resp.url),
@@ -73,9 +76,10 @@ class PlaywrightClient:
     Ставит реальный браузерный след и помогает пройти Cloudflare.
     """
 
-    def __init__(self, cookies_file: Path = COOKIES_FILE, headless: bool = True):
+    def __init__(self, cookies_file: Path = COOKIES_FILE, headless: bool = True, proxy_provider: Optional[ProxyProvider] = None):
         self.cookies_file = cookies_file
         self.headless = headless
+        self.proxy_provider = proxy_provider or ProxyProvider()
 
     def _load_cookies(self, context) -> None:
         if self.cookies_file.exists():
@@ -101,8 +105,10 @@ class PlaywrightClient:
             from playwright.sync_api import sync_playwright
 
             with sync_playwright() as p:
-                browser = p.chromium.launch(headless=self.headless)
-                context = browser.new_context()
+                # apply proxy if available and create isolated context per proxy
+                proxy = self.proxy_provider.next() if self.proxy_provider.has_proxies() else None
+                browser = p.chromium.launch(headless=self.headless, proxy=(proxy.to_playwright() if proxy else None))
+                context = browser.new_context(proxy=(proxy.to_playwright() if proxy else None))
                 self._load_cookies(context)
                 page = context.new_page()
                 page.set_default_timeout(timeout_ms)
